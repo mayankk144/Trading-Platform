@@ -1,0 +1,81 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql" // or your database provider
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CLIENT
+  MANAGER
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  name      String?
+  role      UserRole @default(CLIENT)
+  wallet    Wallet?
+  walletId  Int?
+  socketId  String?  @unique
+  createdAt DateTime @default(now())
+  orders    Order[]
+}
+
+model Wallet {
+  id     Int           @id @default(autoincrement())
+  user   User          @relation(fields: [userId], references: [id])
+  userId Int           @unique // Ensure a user has only one wallet
+  tokens WalletToken[]
+}
+
+model WalletToken {
+  id       Int    @id @default(autoincrement())
+  wallet   Wallet @relation(fields: [walletId], references: [id])
+  walletId Int
+  token    Token  @relation(fields: [tokenId], references: [id])
+  tokenId  Int
+  quantity Float  @default(0.0)
+
+  @@unique([walletId, tokenId]) // Ensure a token appears only once per wallet
+}
+
+model Token {
+  id             Int           @id @default(autoincrement())
+  name           String        @unique
+  symbol         String        @unique
+  conversionRate Float         @default(0.0) // Current conversion rate of the token
+  walletToken    WalletToken[]
+}
+
+enum OrderType {
+  BUY
+  SELL
+}
+
+enum ExpirationOption {
+  SPECIFIC_DATE
+  DURATION
+}
+
+model Order {
+  id Int @id @default(autoincrement())
+
+  user   User @relation(fields: [userId], references: [id])
+  userId Int
+
+  assetsSelector String // The type of asset (e.g., "LTC/USDT : 0.001")
+  quantity       Int // Quantity of the asset to trade(e.g., 10)
+  assetsOption   OrderType
+
+  expirationOption ExpirationOption // Specifies expiration type (specific date or duration)
+  expiryDate       DateTime? // Expiration date for the order
+
+  durationUnit  String? // Unit of duration-based expiration (e.g., minutes or hours)
+  durationValue Int? // Value for the duration (e.g., 10 for 10 minutes)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
